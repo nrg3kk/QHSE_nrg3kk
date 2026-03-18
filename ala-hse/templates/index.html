@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALA HSE</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --navy:#0d1b2a;--blue:#1a3a5c;--mid:#1e4d72;
+  --accent:#e8a020;--accent2:#d4921a;
+  --green:#1d9e75;--red:#e24b4a;--orange:#e8650a;
+  --bg:#f0f2f5;--card:#fff;--text:#1a1a2e;--muted:#6b7280;
+  --border:#e5e7eb;--sidebar:260px
+}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar);background:var(--navy);position:fixed;top:0;left:0;height:100vh;display:flex;flex-direction:column;z-index:100;transition:transform .3s}
+.sidebar-logo{padding:1.25rem 1.5rem;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:.75rem}
+.logo-badge{background:var(--accent);color:var(--navy);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1rem;padding:.3rem .7rem;border-radius:5px;letter-spacing:1px;white-space:nowrap}
+.sidebar-logo span{color:#fff;font-size:.85rem;font-weight:500;line-height:1.3;opacity:.8}
+.nav{flex:1;overflow-y:auto;padding:.75rem 0}
+.nav-section{padding:.5rem 1.25rem .25rem;color:rgba(255,255,255,.35);font-size:.65rem;letter-spacing:1.5px;text-transform:uppercase;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:.75rem;padding:.65rem 1.25rem;cursor:pointer;transition:background .15s;color:rgba(255,255,255,.65);font-size:.88rem;border-left:3px solid transparent;position:relative}
+.nav-item:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav-item.active{background:rgba(232,160,32,.1);color:var(--accent);border-left-color:var(--accent)}
+.nav-icon{font-size:1.1rem;width:20px;text-align:center}
+.nav-badge{position:absolute;right:1rem;background:var(--red);color:#fff;font-size:.65rem;font-weight:700;padding:.1rem .4rem;border-radius:10px;min-width:18px;text-align:center}
+.sidebar-footer{padding:1rem 1.25rem;border-top:1px solid rgba(255,255,255,.08)}
+.user-pill{display:flex;align-items:center;gap:.6rem}
+.user-avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;flex-shrink:0}
+.user-info{flex:1}
+.user-info strong{display:block;color:#fff;font-size:.8rem}
+.user-info span{color:rgba(255,255,255,.4);font-size:.7rem}
+.logout-btn{color:rgba(255,255,255,.4);cursor:pointer;font-size:.85rem;padding:.25rem;transition:color .15s}
+.logout-btn:hover{color:var(--red)}
+
+/* MAIN */
+.main{margin-left:var(--sidebar);flex:1;display:flex;flex-direction:column;min-height:100vh}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:.875rem 1.75rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.page-title{font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;font-weight:700;color:var(--navy);letter-spacing:.5px}
+.topbar-actions{display:flex;gap:.75rem;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem 1.1rem;border-radius:7px;font-family:'Barlow',sans-serif;font-size:.85rem;font-weight:500;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:var(--navy);font-weight:600}
+.btn-primary:hover{background:var(--accent2)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{background:var(--bg)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-sm{padding:.35rem .7rem;font-size:.78rem}
+.btn-icon{width:32px;height:32px;padding:0;justify-content:center;border-radius:6px}
+
+.content{padding:1.75rem;flex:1}
+
+/* CARDS */
+.card{background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem 1.5rem}
+.card-title{font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:.3px;margin-bottom:1rem;color:var(--navy)}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem}
+
+/* METRIC CARDS */
+.metric{background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1.25rem;position:relative;overflow:hidden}
+.metric::after{content:'';position:absolute;top:0;left:0;width:3px;height:100%;border-radius:3px 0 0 3px}
+.metric.blue::after{background:var(--mid)}
+.metric.green::after{background:var(--green)}
+.metric.amber::after{background:var(--accent)}
+.metric.red::after{background:var(--red)}
+.metric-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.4rem;font-weight:600}
+.metric-value{font-size:2rem;font-weight:600;font-family:'Barlow Condensed',sans-serif;line-height:1}
+.metric-sub{font-size:.75rem;color:var(--muted);margin-top:.3rem}
+
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;padding:.6rem .85rem;background:var(--bg);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.5px;font-weight:600;border-bottom:1px solid var(--border)}
+td{padding:.7rem .85rem;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:.2rem .6rem;border-radius:20px;font-size:.72rem;font-weight:600;letter-spacing:.3px}
+.badge-ok{background:#dcfce7;color:#166534}
+.badge-warn{background:#fef9c3;color:#854d0e}
+.badge-danger{background:#fee2e2;color:#991b1b}
+.badge-info{background:#dbeafe;color:#1e40af}
+.badge-gray{background:#f3f4f6;color:#374151}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center;padding:1rem}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border-radius:14px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px rgba(0,0,0,.25)}
+.modal-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1}
+.modal-header h3{font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:700;color:var(--navy)}
+.modal-body{padding:1.5rem}
+.modal-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:.75rem}
+.close-btn{background:none;border:none;cursor:pointer;font-size:1.3rem;color:var(--muted);line-height:1}
+.close-btn:hover{color:var(--text)}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.form-field{display:flex;flex-direction:column;gap:.35rem}
+.form-field.full{grid-column:1/-1}
+label.fl{font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+input[type=text],input[type=date],input[type=email],input[type=number],input[type=password],select,textarea{
+  border:1px solid var(--border);border-radius:7px;padding:.55rem .8rem;font-family:'Barlow',sans-serif;font-size:.88rem;color:var(--text);background:var(--card);width:100%;transition:border .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--mid)}
+textarea{resize:vertical;min-height:80px}
+select{cursor:pointer}
+
+/* ALERT BANNER */
+.alert-bar{display:flex;align-items:center;gap:.75rem;padding:.75rem 1.1rem;border-radius:9px;font-size:.85rem;font-weight:500;margin-bottom:.75rem}
+.alert-bar.warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}
+.alert-bar.danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+
+/* CHAT */
+.chat-container{display:flex;height:calc(100vh - 140px);gap:1rem}
+.chat-sidebar{width:220px;flex-shrink:0}
+.chat-room-item{padding:.6rem .85rem;border-radius:8px;cursor:pointer;font-size:.85rem;display:flex;align-items:center;gap:.6rem;color:var(--muted);transition:background .15s}
+.chat-room-item:hover{background:var(--bg)}
+.chat-room-item.active{background:#dbeafe;color:#1e40af;font-weight:500}
+.chat-main{flex:1;display:flex;flex-direction:column}
+.chat-messages{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
+.msg{max-width:75%;display:flex;flex-direction:column;gap:.2rem}
+.msg.mine{align-self:flex-end;align-items:flex-end}
+.msg.theirs{align-self:flex-start;align-items:flex-start}
+.msg-author{font-size:.7rem;color:var(--muted);font-weight:600}
+.msg-bubble{padding:.6rem .9rem;border-radius:12px;font-size:.88rem;line-height:1.5;word-break:break-word}
+.msg.mine .msg-bubble{background:var(--navy);color:#fff;border-bottom-right-radius:3px}
+.msg.theirs .msg-bubble{background:var(--bg);border:1px solid var(--border);border-bottom-left-radius:3px}
+.msg-time{font-size:.65rem;color:var(--muted)}
+.chat-input-area{padding:1rem;border-top:1px solid var(--border);display:flex;gap:.6rem;align-items:flex-end}
+.chat-input{flex:1;resize:none;border:1px solid var(--border);border-radius:10px;padding:.6rem .9rem;font-family:'Barlow',sans-serif;font-size:.9rem;min-height:42px;max-height:120px}
+.chat-input:focus{outline:none;border-color:var(--mid)}
+
+/* SECTION PAGES */
+.section-page{display:none}
+.section-page.active{display:block}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:1.25rem}
+.tab{padding:.6rem 1.2rem;cursor:pointer;font-size:.85rem;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab.active{color:var(--navy);border-bottom-color:var(--accent);font-weight:600}
+
+/* SEARCH BAR */
+.search-bar{display:flex;gap:.75rem;margin-bottom:1.25rem;align-items:center}
+.search-input{flex:1;max-width:320px}
+.search-input input{border-radius:20px;padding:.5rem 1rem;font-size:.85rem}
+
+/* GRAFICI */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.25rem}
+.chart-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.chart-title{font-size:.9rem;font-weight:600;color:var(--navy);margin-bottom:1rem}
+.chart-wrap{position:relative;height:250px}
+
+/* SCADENZE WIDGET */
+.scad-list{display:flex;flex-direction:column;gap:.5rem}
+.scad-item{display:flex;align-items:center;gap:.75rem;padding:.6rem .85rem;border-radius:8px;background:var(--bg);font-size:.82rem}
+.scad-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.scad-dot.red{background:var(--red)}
+.scad-dot.amber{background:var(--accent)}
+.scad-dot.green{background:var(--green)}
+.scad-text{flex:1}
+.scad-date{color:var(--muted);font-size:.75rem}
+
+/* responsive */
+@media(max-width:1024px){
+  .grid-4{grid-template-columns:1fr 1fr}
+  .chart-grid{grid-template-columns:1fr}
+}
+
+/* Avvisi scadenze top bar */
+.scadenze-top{background:linear-gradient(90deg,var(--navy),var(--mid));padding:.55rem 1.75rem;display:flex;gap:1.5rem;align-items:center;overflow-x:auto}
+.scad-chip{display:flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.1);border-radius:20px;padding:.2rem .7rem;font-size:.75rem;color:#fff;white-space:nowrap;cursor:pointer;transition:background .15s}
+.scad-chip:hover{background:rgba(255,255,255,.2)}
+.scad-chip .dot{width:7px;height:7px;border-radius:50%}
+.scad-chip .dot.red{background:#ff6b6b}
+.scad-chip .dot.amber{background:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">HSE</div>
+    <span>ALA S.p.A.<br>Fabbrica Arredamenti</span>
+  </div>
+  <nav class="nav">
+    <div class="nav-section">Principale</div>
+    <div class="nav-item active" onclick="showSection('dashboard')">
+      <span class="nav-icon">📊</span> Dashboard
+    </div>
+    <div class="nav-section">Personale</div>
+    <div class="nav-item" onclick="showSection('dipendenti')">
+      <span class="nav-icon">👥</span> Anagrafica Personale
+    </div>
+    <div class="nav-item" onclick="showSection('formazione')">
+      <span class="nav-icon">🎓</span> Formazione
+      <span class="nav-badge" id="badge-formazione" style="display:none">0</span>
+    </div>
+    <div class="nav-item" onclick="showSection('dpi')">
+      <span class="nav-icon">🦺</span> DPI
+      <span class="nav-badge" id="badge-dpi" style="display:none">0</span>
+    </div>
+    <div class="nav-item" onclick="showSection('visite')">
+      <span class="nav-icon">🏥</span> Visite Mediche
+      <span class="nav-badge" id="badge-visite" style="display:none">0</span>
+    </div>
+    <div class="nav-section">Impianti</div>
+    <div class="nav-item" onclick="showSection('macchinari')">
+      <span class="nav-icon">⚙️</span> Macchinari
+    </div>
+    <div class="nav-item" onclick="showSection('manutenzioni')">
+      <span class="nav-icon">🔧</span> Manutenzioni
+      <span class="nav-badge" id="badge-man" style="display:none">0</span>
+    </div>
+    <div class="nav-section">Qualità & Sicurezza</div>
+    <div class="nav-item" onclick="showSection('segnalazioni')">
+      <span class="nav-icon">⚠️</span> Segnalazioni / NC
+      <span class="nav-badge" id="badge-seg" style="display:none">0</span>
+    </div>
+    <div class="nav-section">Analisi</div>
+    <div class="nav-item" onclick="showSection('grafici')">
+      <span class="nav-icon">📈</span> Grafici & Analisi
+    </div>
+    <div class="nav-section">Comunicazione</div>
+    <div class="nav-item" onclick="showSection('chat')">
+      <span class="nav-icon">💬</span> Chat Interna
+      <span class="nav-badge" id="badge-chat" style="display:none">0</span>
+    </div>
+    <div class="nav-section" id="admin-section" style="display:none">Amministrazione</div>
+    <div class="nav-item" id="nav-utenti" style="display:none" onclick="showSection('utenti')">
+      <span class="nav-icon">🔐</span> Utenti
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-pill">
+      <div class="user-avatar" id="user-avatar">LD</div>
+      <div class="user-info">
+        <strong id="user-name">Luca DAngelo</strong>
+        <span id="user-role">admin</span>
+      </div>
+      <span class="logout-btn" onclick="window.location='/logout'" title="Esci">⏻</span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="scadenze-top" id="scadenze-top"></div>
+  <div class="topbar">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="topbar-actions" id="topbar-actions"></div>
+  </div>
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="section-page active" id="sec-dashboard">
+      <div class="grid-4">
+        <div class="metric blue"><div class="metric-label">Dipendenti attivi</div><div class="metric-value" id="m-dipendenti">—</div><div class="metric-sub">in organico</div></div>
+        <div class="metric amber"><div class="metric-label">Scadenze prossime</div><div class="metric-value" id="m-scadenze">—</div><div class="metric-sub">entro 30-60 gg</div></div>
+        <div class="metric red"><div class="metric-label">NC Aperte</div><div class="metric-value" id="m-nc">—</div><div class="metric-sub">non conformità</div></div>
+        <div class="metric green"><div class="metric-label">Macchinari</div><div class="metric-value" id="m-macchinari">—</div><div class="metric-sub">attivi in azienda</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">⚠️ Scadenze Critiche</div>
+          <div class="scad-list" id="dash-scadenze">
+            <div style="color:var(--muted);font-size:.85rem">Caricamento...</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">📋 Segnalazioni / NC Recenti</div>
+          <div id="dash-segnalazioni" style="font-size:.85rem;color:var(--muted)">Caricamento...</div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <div class="chart-title">Formazione — corsi per mese (anno corrente)</div>
+          <div class="chart-wrap"><canvas id="chart-formazione-mese"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-title">Segnalazioni per tipo</div>
+          <div class="chart-wrap"><canvas id="chart-seg-tipo"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIPENDENTI -->
+    <div class="section-page" id="sec-dipendenti">
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-dip" placeholder="🔍 Cerca dipendente..." oninput="renderDipendenti()"></div>
+        <select id="filter-reparto-dip" onchange="renderDipendenti()" style="width:180px">
+          <option value="">Tutti i reparti</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Cognome Nome</th><th>Matricola</th><th>Mansione</th>
+              <th>Reparto</th><th>Assunzione</th><th>Contatti</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-dipendenti"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMAZIONE -->
+    <div class="section-page" id="sec-formazione">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('formazione','tutti')">Tutti</div>
+        <div class="tab" onclick="switchTab('formazione','in_scadenza')">In scadenza ⚠️</div>
+        <div class="tab" onclick="switchTab('formazione','scaduta')">Scaduti 🔴</div>
+      </div>
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-form" placeholder="🔍 Cerca corso o dipendente..." oninput="renderFormazione()"></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Dipendente</th><th>Corso</th><th>Tipologia</th>
+              <th>Data Corso</th><th>Scadenza</th><th>Ore</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-formazione"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- DPI -->
+    <div class="section-page" id="sec-dpi">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('dpi','tutti')">Tutti</div>
+        <div class="tab" onclick="switchTab('dpi','in_scadenza')">In scadenza</div>
+        <div class="tab" onclick="switchTab('dpi','scaduto')">Scaduti</div>
+      </div>
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-dpi" placeholder="🔍 Cerca DPI o dipendente..." oninput="renderDPI()"></div>
+        <select id="filter-cat-dpi" onchange="renderDPI()" style="width:180px">
+          <option value="">Tutte le categorie</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>DPI</th><th>Categoria</th><th>Dipendente</th>
+              <th>Consegna</th><th>Scadenza</th><th>Firmato</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-dpi"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISITE MEDICHE -->
+    <div class="section-page" id="sec-visite">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('visite','tutti')">Tutti</div>
+        <div class="tab" onclick="switchTab('visite','in_scadenza')">In scadenza</div>
+        <div class="tab" onclick="switchTab('visite','scaduta')">Scadute</div>
+      </div>
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-visite" placeholder="🔍 Cerca dipendente..." oninput="renderVisite()"></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Dipendente</th><th>Tipo Visita</th><th>Medico</th>
+              <th>Data Visita</th><th>Scadenza</th><th>Giudizio</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-visite"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- MACCHINARI -->
+    <div class="section-page" id="sec-macchinari">
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-mac" placeholder="🔍 Cerca macchinario..." oninput="renderMacchinari()"></div>
+        <select id="filter-rep-mac" onchange="renderMacchinari()" style="width:180px">
+          <option value="">Tutti i reparti</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Macchinario</th><th>Matricola</th><th>Marca/Modello</th>
+              <th>Reparto</th><th>Anno</th><th>Prox. Manutenzione</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-macchinari"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- MANUTENZIONI -->
+    <div class="section-page" id="sec-manutenzioni">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('manutenzioni','tutti')">Tutte</div>
+        <div class="tab" onclick="switchTab('manutenzioni','in_scadenza')">In scadenza</div>
+        <div class="tab" onclick="switchTab('manutenzioni','scaduta')">Scadute</div>
+        <div class="tab" onclick="switchTab('manutenzioni','completata')">Completate</div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Macchinario</th><th>Tipo</th><th>Descrizione</th>
+              <th>Esecuzione</th><th>Prox. Data</th><th>Esecutore</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-manutenzioni"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEGNALAZIONI -->
+    <div class="section-page" id="sec-segnalazioni">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('segnalazioni','tutti')">Tutte</div>
+        <div class="tab" onclick="switchTab('segnalazioni','nc')">Non Conformità</div>
+        <div class="tab" onclick="switchTab('segnalazioni','segnalazione')">Segnalazioni</div>
+        <div class="tab" onclick="switchTab('segnalazioni','audit')">Audit</div>
+        <div class="tab" onclick="switchTab('segnalazioni','controllo')">Controlli</div>
+      </div>
+      <div class="search-bar">
+        <div class="search-input"><input type="text" id="search-seg" placeholder="🔍 Cerca..." oninput="renderSegnalazioni()"></div>
+        <select id="filter-stato-seg" onchange="renderSegnalazioni()" style="width:150px">
+          <option value="">Tutti gli stati</option>
+          <option value="aperta">Aperte</option>
+          <option value="in_corso">In corso</option>
+          <option value="chiusa">Chiuse</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Tipo</th><th>Titolo</th><th>Reparto</th>
+              <th>Gravità</th><th>Apertura</th><th>Responsabile</th><th>Stato</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-segnalazioni"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRAFICI -->
+    <div class="section-page" id="sec-grafici">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('grafici','overview')">Overview</div>
+        <div class="tab" onclick="switchTab('grafici','scadenze')">Scadenze</div>
+        <div class="tab" onclick="switchTab('grafici','formazione')">Formazione</div>
+        <div class="tab" onclick="switchTab('grafici','nc')">NC & Segnalazioni</div>
+      </div>
+      <div class="chart-grid" id="grafici-content"></div>
+    </div>
+
+    <!-- CHAT -->
+    <div class="section-page" id="sec-chat">
+      <div class="chat-container">
+        <div class="card chat-sidebar" style="padding:.75rem">
+          <div style="font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:.5rem;padding:.25rem .4rem">Canali</div>
+          <div class="chat-room-item active" onclick="joinRoom('generale',this)">💬 Generale</div>
+          <div class="chat-room-item" onclick="joinRoom('hse',this)">🦺 HSE Team</div>
+          <div class="chat-room-item" onclick="joinRoom('manutenzioni',this)">🔧 Manutenzioni</div>
+          <div class="chat-room-item" onclick="joinRoom('qualita',this)">✅ Qualità</div>
+          <div style="font-size:.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:.75rem 0 .5rem;padding:.25rem .4rem">Utenti online</div>
+          <div id="online-users"></div>
+        </div>
+        <div class="card chat-main" style="padding:0">
+          <div class="chat-messages" id="chat-messages"></div>
+          <div class="chat-input-area">
+            <label for="chat-file" style="cursor:pointer;font-size:1.2rem;color:var(--muted);padding:.4rem" title="Allega file">📎</label>
+            <input type="file" id="chat-file" style="display:none" onchange="uploadChatFile()">
+            <textarea class="chat-input" id="chat-input" placeholder="Scrivi un messaggio..." rows="1"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+            <button class="btn btn-primary" onclick="sendMsg()">Invia →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UTENTI (admin) -->
+    <div class="section-page" id="sec-utenti">
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Username</th><th>Nome</th><th>Email</th><th>Ruolo</th><th></th>
+            </tr></thead>
+            <tbody id="tbody-utenti"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-title">Titolo</h3>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Annulla</button>
+      <button class="btn btn-primary" id="modal-save" onclick="saveModal()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+const S = {
+  dipendenti: [], formazione: [], dpi: [], macchinari: [],
+  manutenzioni: [], visite: [], segnalazioni: [], utenti: [],
+  dashboard: null, currentSection: 'dashboard',
+  tabFilters: {}, currentModal: null, currentRoom: 'generale',
+  charts: {}
+};
+const ME = { id: {{ user.user_id }}, name: '{{ user.nome }}', ruolo: '{{ user.ruolo }}' };
+
+// Init user UI
+document.getElementById('user-name').textContent = ME.name;
+document.getElementById('user-role').textContent = ME.ruolo;
+document.getElementById('user-avatar').textContent = ME.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+if(ME.ruolo==='admin'||ME.ruolo==='rqhse'){
+  document.getElementById('admin-section').style.display='';
+  document.getElementById('nav-utenti').style.display='';
+}
+
+// ── SOCKET ────────────────────────────────────────────────────────────────
+const socket = io();
+socket.emit('join', {room: S.currentRoom});
+socket.on('nuovo_messaggio', msg => {
+  appendMsg(msg);
+  if(S.currentSection !== 'chat'){
+    let b = document.getElementById('badge-chat');
+    b.style.display=''; b.textContent = parseInt(b.textContent||0)+1;
+  }
+});
+
+// ── NAV ───────────────────────────────────────────────────────────────────
+function showSection(name){
+  document.querySelectorAll('.section-page').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(i=>{
+    if(i.textContent.toLowerCase().includes(sectionLabel(name).toLowerCase()))
+      i.classList.add('active');
+  });
+  S.currentSection = name;
+  document.getElementById('page-title').textContent = sectionLabel(name);
+  setupTopbarActions(name);
+  loadSection(name);
+  if(name==='chat') document.getElementById('badge-chat').style.display='none';
+}
+
+function sectionLabel(n){
+  const labels = {dashboard:'Dashboard',dipendenti:'Anagrafica Personale',formazione:'Formazione',
+    dpi:'DPI — Dispositivi di Protezione',macchinari:'Macchinari',manutenzioni:'Manutenzioni',
+    visite:'Visite Mediche',segnalazioni:'Segnalazioni / NC',grafici:'Grafici & Analisi',
+    chat:'Chat Interna',utenti:'Gestione Utenti'};
+  return labels[n]||n;
+}
+
+function setupTopbarActions(name){
+  const el = document.getElementById('topbar-actions');
+  const btnMap = {
+    dipendenti: [{label:'+ Nuovo Dipendente', fn:'openModalDipendente()'}],
+    formazione: [{label:'+ Nuova Formazione', fn:'openModalFormazione()'}],
+    dpi: [{label:'+ Nuovo DPI', fn:'openModalDPI()'}],
+    macchinari: [{label:'+ Nuovo Macchinario', fn:'openModalMacchinario()'}],
+    manutenzioni: [{label:'+ Nuova Manutenzione', fn:'openModalManutenzione()'}],
+    visite: [{label:'+ Nuova Visita', fn:'openModalVisita()'}],
+    segnalazioni: [{label:'+ Nuova Segnalazione', fn:'openModalSegnalazione()'}],
+    utenti: [{label:'+ Nuovo Utente', fn:'openModalUtente()'}],
+  };
+  el.innerHTML = '';
+  (btnMap[name]||[]).forEach(b=>{
+    el.innerHTML += `<button class="btn btn-primary" onclick="${b.fn}">${b.label}</button>`;
+  });
+}
+
+// ── LOAD DATA ─────────────────────────────────────────────────────────────
+async function loadSection(name){
+  if(name==='dashboard') await loadDashboard();
+  else if(name==='dipendenti'){ await loadDipendenti(); renderDipendenti(); }
+  else if(name==='formazione'){ await Promise.all([loadDipendenti(),loadFormazione()]); renderFormazione(); }
+  else if(name==='dpi'){ await Promise.all([loadDipendenti(),loadDPI()]); renderDPI(); }
+  else if(name==='macchinari'){ await loadMacchinari(); renderMacchinari(); }
+  else if(name==='manutenzioni'){ await Promise.all([loadMacchinari(),loadManutenzioni()]); renderManutenzioni(); }
+  else if(name==='visite'){ await Promise.all([loadDipendenti(),loadVisite()]); renderVisite(); }
+  else if(name==='segnalazioni'){ await loadSegnalazioni(); renderSegnalazioni(); }
+  else if(name==='grafici'){ await loadAll(); renderGrafici(); }
+  else if(name==='chat'){ await loadChat(); }
+  else if(name==='utenti'){ await loadUtenti(); renderUtenti(); }
+}
+
+async function loadAll(){
+  await Promise.all([loadDipendenti(),loadFormazione(),loadDPI(),
+    loadMacchinari(),loadManutenzioni(),loadVisite(),loadSegnalazioni()]);
+}
+
+const api = async (url) => { const r = await fetch(url); return r.json(); };
+const apiPost = async (url,data) => { const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); return r.json(); };
+const apiPut = async (url,data) => { const r = await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}); return r.json(); };
+const apiDel = async (url) => { const r = await fetch(url,{method:'DELETE'}); return r.json(); };
+
+async function loadDipendenti(){ S.dipendenti = await api('/api/dipendenti'); populateRepartoFilter(); }
+async function loadFormazione(){ S.formazione = await api('/api/formazione'); }
+async function loadDPI(){ S.dpi = await api('/api/dpi'); }
+async function loadMacchinari(){ S.macchinari = await api('/api/macchinari'); }
+async function loadManutenzioni(){ S.manutenzioni = await api('/api/manutenzioni'); }
+async function loadVisite(){ S.visite = await api('/api/visite'); }
+async function loadSegnalazioni(){ S.segnalazioni = await api('/api/segnalazioni'); }
+async function loadUtenti(){ S.utenti = await api('/api/utenti'); }
+
+async function loadDashboard(){
+  S.dashboard = await api('/api/dashboard');
+  const d = S.dashboard;
+  document.getElementById('m-dipendenti').textContent = d.dipendenti;
+  document.getElementById('m-macchinari').textContent = d.macchinari;
+  document.getElementById('m-nc').textContent = d.nc_aperte;
+  const totScad = d.scadenze.formazione + d.scadenze.dpi + d.scadenze.visite + d.scadenze.manutenzioni;
+  document.getElementById('m-scadenze').textContent = totScad;
+  updateBadges(d);
+  renderScadenzeTop(d);
+  renderDashScadenze(d);
+  renderDashSegnalazioni();
+  await loadSegnalazioni();
+  renderDashCharts(d);
+}
+
+function updateBadges(d){
+  const set = (id, val) => { const el=document.getElementById(id); if(val>0){el.style.display='';el.textContent=val;}else{el.style.display='none';} };
+  set('badge-formazione', d.scadenze.formazione);
+  set('badge-dpi', d.scadenze.dpi);
+  set('badge-visite', d.scadenze.visite);
+  set('badge-man', d.scadenze.manutenzioni);
+  set('badge-seg', d.nc_aperte + d.segnalazioni_aperte);
+}
+
+function renderScadenzeTop(d){
+  const el = document.getElementById('scadenze-top');
+  const chips = [
+    d.scadenze.formazione > 0 ? `<div class="scad-chip" onclick="showSection('formazione')"><span class="dot amber"></span>${d.scadenze.formazione} formazioni in scadenza</div>` : '',
+    d.scadenze.dpi > 0 ? `<div class="scad-chip" onclick="showSection('dpi')"><span class="dot amber"></span>${d.scadenze.dpi} DPI in scadenza</div>` : '',
+    d.scadenze.visite > 0 ? `<div class="scad-chip" onclick="showSection('visite')"><span class="dot red"></span>${d.scadenze.visite} visite mediche</div>` : '',
+    d.scadenze.manutenzioni > 0 ? `<div class="scad-chip" onclick="showSection('manutenzioni')"><span class="dot red"></span>${d.scadenze.manutenzioni} manutenzioni</div>` : '',
+    d.nc_aperte > 0 ? `<div class="scad-chip" onclick="showSection('segnalazioni')"><span class="dot red"></span>${d.nc_aperte} NC aperte</div>` : ''
+  ].filter(Boolean);
+  el.innerHTML = chips.length ? chips.join('') : '<span style="color:rgba(255,255,255,.5);font-size:.8rem">✓ Nessuna scadenza critica oggi</span>';
+}
+
+function renderDashScadenze(d){
+  const el = document.getElementById('dash-scadenze');
+  const items = [
+    {label:`Formazione: ${d.scadenze.formazione} in scadenza entro 30gg`, cls: d.scadenze.formazione>0?'amber':'green', fn:'formazione'},
+    {label:`DPI: ${d.scadenze.dpi} in scadenza entro 30gg`, cls: d.scadenze.dpi>0?'amber':'green', fn:'dpi'},
+    {label:`Visite mediche: ${d.scadenze.visite} in scadenza entro 60gg`, cls: d.scadenze.visite>0?'red':'green', fn:'visite'},
+    {label:`Manutenzioni: ${d.scadenze.manutenzioni} entro 14gg`, cls: d.scadenze.manutenzioni>0?'red':'green', fn:'manutenzioni'},
+  ];
+  el.innerHTML = items.map(i=>`
+    <div class="scad-item" onclick="showSection('${i.fn}')" style="cursor:pointer">
+      <span class="scad-dot ${i.cls}"></span>
+      <span class="scad-text">${i.label}</span>
+    </div>`).join('');
+}
+
+async function renderDashSegnalazioni(){
+  if(!S.segnalazioni.length) await loadSegnalazioni();
+  const el = document.getElementById('dash-segnalazioni');
+  const recenti = S.segnalazioni.filter(s=>s.stato!=='chiusa').slice(0,6);
+  if(!recenti.length){ el.innerHTML='<p style="color:var(--muted)">Nessuna segnalazione aperta</p>'; return; }
+  el.innerHTML = recenti.map(s=>`
+    <div style="display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--border)">
+      ${gravBadge(s.gravita)}
+      <span style="flex:1;font-size:.83rem">${s.titolo}</span>
+      ${statoBadge(s.stato)}
+    </div>`).join('');
+}
+
+function renderDashCharts(d){
+  const mesi = ['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
+  const forData = Array(12).fill(0);
+  (d.formazione_mese||[]).forEach(r=>{ if(r.mese) forData[parseInt(r.mese)-1]=r.cnt; });
+
+  destroyChart('chart-formazione-mese');
+  S.charts['chart-formazione-mese'] = new Chart(document.getElementById('chart-formazione-mese'),{
+    type:'bar', data:{ labels:mesi, datasets:[{label:'Corsi',data:forData,backgroundColor:'#1e4d72',borderRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{beginAtZero:true,ticks:{stepSize:1}},x:{grid:{display:false}}}}
+  });
+
+  destroyChart('chart-seg-tipo');
+  const segTipi = d.segnalazioni_tipo||[];
+  S.charts['chart-seg-tipo'] = new Chart(document.getElementById('chart-seg-tipo'),{
+    type:'doughnut',
+    data:{labels:segTipi.map(r=>r.tipo||'N/A'),datasets:[{data:segTipi.map(r=>r.cnt),
+      backgroundColor:['#1e4d72','#e8a020','#e24b4a','#1d9e75'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}}
+  });
+}
+
+function destroyChart(id){ if(S.charts[id]){ S.charts[id].destroy(); delete S.charts[id]; } }
+
+// ── RENDER TABLES ─────────────────────────────────────────────────────────
+function statoBadge(s){
+  const m={ok:'badge-ok',in_scadenza:'badge-warn',scaduta:'badge-danger',scaduto:'badge-danger',
+    aperta:'badge-danger',in_corso:'badge-warn',chiusa:'badge-ok',completata:'badge-ok'};
+  const l={ok:'Regolare',in_scadenza:'In scadenza',scaduta:'Scaduta',scaduto:'Scaduto',
+    aperta:'Aperta',in_corso:'In corso',chiusa:'Chiusa',completata:'Completata'};
+  return `<span class="badge ${m[s]||'badge-gray'}">${l[s]||s}</span>`;
+}
+function gravBadge(g){
+  const m={bassa:'badge-ok',media:'badge-warn',alta:'badge-danger',critica:'badge-danger'};
+  return `<span class="badge ${m[g]||'badge-gray'}">${g||'—'}</span>`;
+}
+function tipoBadge(t){
+  const m={nc:'badge-danger',segnalazione:'badge-warn',audit:'badge-info',controllo:'badge-gray'};
+  return `<span class="badge ${m[t]||'badge-gray'}">${t||'—'}</span>`;
+}
+
+function renderDipendenti(){
+  const q=(document.getElementById('search-dip').value||'').toLowerCase();
+  const rep=document.getElementById('filter-reparto-dip').value;
+  let data=S.dipendenti.filter(d=>{
+    const match=`${d.cognome} ${d.nome} ${d.matricola||''} ${d.mansione||''}`.toLowerCase().includes(q);
+    return match && (!rep||d.reparto===rep);
+  });
+  document.getElementById('tbody-dipendenti').innerHTML = data.map(d=>`
+    <tr>
+      <td><strong>${d.cognome} ${d.nome}</strong></td>
+      <td>${d.matricola||'—'}</td>
+      <td>${d.mansione||'—'}</td>
+      <td>${d.reparto||'—'}</td>
+      <td>${fmtDate(d.data_assunzione)}</td>
+      <td style="font-size:.8rem">${d.email||''}${d.telefono?`<br>${d.telefono}`:''}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalDipendente(${d.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="deleteDipendente(${d.id})">🗑</button></td>
+    </tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">Nessun dipendente trovato</td></tr>';
+}
+
+function renderFormazione(){
+  const q=(document.getElementById('search-form').value||'').toLowerCase();
+  const tab=S.tabFilters['formazione']||'tutti';
+  let data=S.formazione.filter(f=>{
+    const match=`${f.dipendente} ${f.corso} ${f.tipologia||''}`.toLowerCase().includes(q);
+    return match && (tab==='tutti'||f.stato===tab);
+  });
+  document.getElementById('tbody-formazione').innerHTML = data.map(f=>`
+    <tr>
+      <td>${f.dipendente}</td>
+      <td><strong>${f.corso}</strong></td>
+      <td>${f.tipologia||'—'}</td>
+      <td>${fmtDate(f.data_corso)}</td>
+      <td>${fmtDate(f.data_scadenza)}</td>
+      <td>${f.ore!=null?f.ore+'h':'—'}</td>
+      <td>${statoBadge(f.stato)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalFormazione(${f.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="deleteFormazione(${f.id})">🗑</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderDPI(){
+  const q=(document.getElementById('search-dpi').value||'').toLowerCase();
+  const tab=S.tabFilters['dpi']||'tutti';
+  const cat=document.getElementById('filter-cat-dpi').value;
+  let data=S.dpi.filter(d=>{
+    const match=`${d.nome} ${d.dipendente||''} ${d.categoria||''}`.toLowerCase().includes(q);
+    return match && (tab==='tutti'||d.stato===tab) && (!cat||d.categoria===cat);
+  });
+  document.getElementById('tbody-dpi').innerHTML = data.map(d=>`
+    <tr>
+      <td><strong>${d.nome}</strong>${d.marca?`<br><span style="font-size:.75rem;color:var(--muted)">${d.marca} ${d.modello||''}</span>`:''}</td>
+      <td>${d.categoria||'—'}</td>
+      <td>${d.dipendente||'—'}</td>
+      <td>${fmtDate(d.data_consegna)}</td>
+      <td>${fmtDate(d.data_scadenza)}</td>
+      <td>${d.firmato?'<span class="badge badge-ok">✓ Firmato</span>':'<span class="badge badge-gray">No</span>'}</td>
+      <td>${statoBadge(d.stato)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalDPI(${d.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="deleteDPI(${d.id})">🗑</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderVisite(){
+  const q=(document.getElementById('search-visite').value||'').toLowerCase();
+  const tab=S.tabFilters['visite']||'tutti';
+  let data=S.visite.filter(v=>{
+    const match=`${v.dipendente} ${v.tipo_visita||''} ${v.medico||''}`.toLowerCase().includes(q);
+    return match && (tab==='tutti'||v.stato===tab);
+  });
+  const giuBadge=(g)=>{
+    const m={idoneo:'badge-ok','idoneo con prescrizioni':'badge-warn','non idoneo':'badge-danger'};
+    return `<span class="badge ${m[g]||'badge-gray'}">${g||'—'}</span>`;
+  };
+  document.getElementById('tbody-visite').innerHTML = data.map(v=>`
+    <tr>
+      <td><strong>${v.dipendente}</strong></td>
+      <td>${v.tipo_visita||'—'}</td>
+      <td>${v.medico||'—'}</td>
+      <td>${fmtDate(v.data_visita)}</td>
+      <td>${fmtDate(v.data_scadenza)}</td>
+      <td>${giuBadge(v.giudizio)}</td>
+      <td>${statoBadge(v.stato)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalVisita(${v.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="deleteVisita(${v.id})">🗑</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderMacchinari(){
+  const q=(document.getElementById('search-mac').value||'').toLowerCase();
+  const rep=document.getElementById('filter-rep-mac').value;
+  let data=S.macchinari.filter(m=>{
+    const match=`${m.nome} ${m.matricola||''} ${m.marca||''} ${m.reparto||''}`.toLowerCase().includes(q);
+    return match && (!rep||m.reparto===rep);
+  });
+  document.getElementById('tbody-macchinari').innerHTML = data.map(m=>`
+    <tr>
+      <td><strong>${m.nome}</strong></td>
+      <td>${m.matricola||'—'}</td>
+      <td>${m.marca||''}${m.modello?` ${m.modello}`:''}</td>
+      <td>${m.reparto||'—'}</td>
+      <td>${m.anno||'—'}</td>
+      <td>${fmtDate(m.prossima_manutenzione)}</td>
+      <td>${statoBadge(m.stato_manutenzione)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalMacchinario(${m.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="openModalManutenzione(null,${m.id})">+ Man.</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderManutenzioni(){
+  const tab=S.tabFilters['manutenzioni']||'tutti';
+  let data=S.manutenzioni.filter(m=>{
+    if(tab==='completata') return m.completata;
+    if(tab==='tutti') return !m.completata;
+    return m.stato===tab && !m.completata;
+  });
+  const tipoLabel={preventiva:'🔄 Preventiva',correttiva:'🔧 Correttiva',straordinaria:'⚡ Straordinaria'};
+  document.getElementById('tbody-manutenzioni').innerHTML = data.map(m=>`
+    <tr>
+      <td><strong>${m.macchinario}</strong></td>
+      <td>${tipoLabel[m.tipo]||m.tipo||'—'}</td>
+      <td style="max-width:200px;font-size:.8rem">${m.descrizione||'—'}</td>
+      <td>${fmtDate(m.data_esecuzione)}</td>
+      <td>${fmtDate(m.data_prossima)}</td>
+      <td>${m.esecutore||'—'}</td>
+      <td>${m.completata?statoBadge('completata'):statoBadge(m.stato)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="completaManutenzione(${m.id})">✓</button>
+          <button class="btn btn-outline btn-sm" onclick="openModalManutenzione(${m.id})">✏️</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderSegnalazioni(){
+  const q=(document.getElementById('search-seg').value||'').toLowerCase();
+  const tab=S.tabFilters['segnalazioni']||'tutti';
+  const stato=document.getElementById('filter-stato-seg').value;
+  let data=S.segnalazioni.filter(s=>{
+    const match=`${s.titolo} ${s.reparto||''} ${s.responsabile||''}`.toLowerCase().includes(q);
+    return match && (tab==='tutti'||s.tipo===tab) && (!stato||s.stato===stato);
+  });
+  document.getElementById('tbody-segnalazioni').innerHTML = data.map(s=>`
+    <tr>
+      <td>${tipoBadge(s.tipo)}</td>
+      <td><strong>${s.titolo}</strong>${s.descrizione?`<br><span style="font-size:.75rem;color:var(--muted)">${s.descrizione.substring(0,60)}...</span>`:''}</td>
+      <td>${s.reparto||'—'}</td>
+      <td>${gravBadge(s.gravita)}</td>
+      <td>${fmtDate(s.data_apertura)}</td>
+      <td>${s.responsabile||'—'}</td>
+      <td>${statoBadge(s.stato)}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalSegnalazione(${s.id})">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="deleteSegnalazione(${s.id})">🗑</button></td>
+    </tr>`).join('')||noRows(8);
+}
+
+function renderUtenti(){
+  const ruoloLabel={admin:'🔐 Admin',rqhse:'👷 RQHSE',operatore:'👤 Operatore'};
+  document.getElementById('tbody-utenti').innerHTML = S.utenti.map(u=>`
+    <tr>
+      <td><strong>${u.username}</strong></td>
+      <td>${u.nome||''} ${u.cognome||''}</td>
+      <td>${u.email||'—'}</td>
+      <td>${ruoloLabel[u.ruolo]||u.ruolo}</td>
+      <td><button class="btn btn-outline btn-sm" onclick="openModalUtente(${u.id})">✏️</button></td>
+    </tr>`).join('');
+}
+
+// ── GRAFICI SEZIONE ───────────────────────────────────────────────────────
+async function renderGrafici(){
+  const tab=S.tabFilters['grafici']||'overview';
+  const el=document.getElementById('grafici-content');
+  el.innerHTML='';
+  Object.keys(S.charts).filter(k=>k.startsWith('g-')).forEach(k=>destroyChart(k));
+  
+  if(tab==='overview'){
+    el.innerHTML=`
+      <div class="chart-box"><div class="chart-title">Dipendenti per reparto</div><div class="chart-wrap"><canvas id="g-rep"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Stato DPI</div><div class="chart-wrap"><canvas id="g-dpi-stato"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Segnalazioni per gravità</div><div class="chart-wrap"><canvas id="g-grav"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Visite mediche — giudizi</div><div class="chart-wrap"><canvas id="g-visite"></canvas></div></div>`;
+    await new Promise(r=>setTimeout(r,50));
+    // Reparti
+    const repMap={};S.dipendenti.forEach(d=>{if(d.reparto){repMap[d.reparto]=(repMap[d.reparto]||0)+1;}});
+    S.charts['g-rep']=new Chart(document.getElementById('g-rep'),{type:'bar',data:{labels:Object.keys(repMap),datasets:[{data:Object.values(repMap),backgroundColor:'#1e4d72',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}}}}});
+    // DPI stato
+    const dpiStati={ok:0,in_scadenza:0,scaduto:0};S.dpi.forEach(d=>dpiStati[d.stato]=(dpiStati[d.stato]||0)+1);
+    S.charts['g-dpi-stato']=new Chart(document.getElementById('g-dpi-stato'),{type:'doughnut',data:{labels:['Regolare','In scadenza','Scaduto'],datasets:[{data:[dpiStati.ok,dpiStati.in_scadenza,dpiStati.scaduto],backgroundColor:['#1d9e75','#e8a020','#e24b4a'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+    // Gravità segnalazioni
+    const gravMap={bassa:0,media:0,alta:0,critica:0};S.segnalazioni.forEach(s=>gravMap[s.gravita]=(gravMap[s.gravita]||0)+1);
+    S.charts['g-grav']=new Chart(document.getElementById('g-grav'),{type:'bar',data:{labels:['Bassa','Media','Alta','Critica'],datasets:[{data:[gravMap.bassa,gravMap.media,gravMap.alta,gravMap.critica],backgroundColor:['#1d9e75','#e8a020','#e8650a','#e24b4a'],borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}}}}});
+    // Giudizi visite
+    const gMap={};S.visite.forEach(v=>{if(v.giudizio) gMap[v.giudizio]=(gMap[v.giudizio]||0)+1;});
+    S.charts['g-visite']=new Chart(document.getElementById('g-visite'),{type:'doughnut',data:{labels:Object.keys(gMap),datasets:[{data:Object.values(gMap),backgroundColor:['#1d9e75','#e8a020','#e24b4a'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+  }
+  else if(tab==='scadenze'){
+    el.innerHTML=`
+      <div class="chart-box" style="grid-column:1/-1"><div class="chart-title">Scadenze nei prossimi 90 giorni</div><div class="chart-wrap" style="height:300px"><canvas id="g-scad90"></canvas></div></div>`;
+    await new Promise(r=>setTimeout(r,50));
+    const today=new Date(); const labels=[],forData=[],dpiData=[],visitaData=[],manData=[];
+    for(let w=0;w<13;w++){
+      const d=new Date(today); d.setDate(d.getDate()+w*7);
+      const d2=new Date(d); d2.setDate(d2.getDate()+7);
+      labels.push(`Sett. ${w+1}`);
+      forData.push(S.formazione.filter(f=>f.data_scadenza&&new Date(f.data_scadenza)>=d&&new Date(f.data_scadenza)<d2).length);
+      dpiData.push(S.dpi.filter(f=>f.data_scadenza&&new Date(f.data_scadenza)>=d&&new Date(f.data_scadenza)<d2).length);
+      visitaData.push(S.visite.filter(f=>f.data_scadenza&&new Date(f.data_scadenza)>=d&&new Date(f.data_scadenza)<d2).length);
+      manData.push(S.manutenzioni.filter(f=>f.data_prossima&&new Date(f.data_prossima)>=d&&new Date(f.data_prossima)<d2&&!f.completata).length);
+    }
+    S.charts['g-scad90']=new Chart(document.getElementById('g-scad90'),{type:'bar',data:{labels,datasets:[
+      {label:'Formazione',data:forData,backgroundColor:'#1e4d72',borderRadius:3},
+      {label:'DPI',data:dpiData,backgroundColor:'#e8a020',borderRadius:3},
+      {label:'Visite',data:visitaData,backgroundColor:'#e24b4a',borderRadius:3},
+      {label:'Manutenzioni',data:manData,backgroundColor:'#1d9e75',borderRadius:3}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true}}}});
+  }
+  else if(tab==='formazione'){
+    el.innerHTML=`
+      <div class="chart-box"><div class="chart-title">Corsi per tipologia</div><div class="chart-wrap"><canvas id="g-for-tip"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Stato formazione dipendenti</div><div class="chart-wrap"><canvas id="g-for-stato"></canvas></div></div>`;
+    await new Promise(r=>setTimeout(r,50));
+    const tipMap={};S.formazione.forEach(f=>{const t=f.tipologia||'Altro';tipMap[t]=(tipMap[t]||0)+1;});
+    S.charts['g-for-tip']=new Chart(document.getElementById('g-for-tip'),{type:'doughnut',data:{labels:Object.keys(tipMap),datasets:[{data:Object.values(tipMap),backgroundColor:['#1e4d72','#e8a020','#1d9e75','#e24b4a','#e8650a','#6b7280'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+    const statoMap={ok:0,in_scadenza:0,scaduta:0};S.formazione.forEach(f=>statoMap[f.stato]=(statoMap[f.stato]||0)+1);
+    S.charts['g-for-stato']=new Chart(document.getElementById('g-for-stato'),{type:'bar',data:{labels:['Regolare','In scadenza','Scaduta'],datasets:[{data:[statoMap.ok,statoMap.in_scadenza,statoMap.scaduta],backgroundColor:['#1d9e75','#e8a020','#e24b4a'],borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}}}}});
+  }
+  else if(tab==='nc'){
+    el.innerHTML=`
+      <div class="chart-box"><div class="chart-title">NC e Segnalazioni per mese</div><div class="chart-wrap"><canvas id="g-nc-mese"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Distribuzione per reparto</div><div class="chart-wrap"><canvas id="g-nc-rep"></canvas></div></div>`;
+    await new Promise(r=>setTimeout(r,50));
+    const mesi=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
+    const ncMese=Array(12).fill(0),segMese=Array(12).fill(0);
+    S.segnalazioni.forEach(s=>{
+      const d=s.data_apertura?new Date(s.data_apertura):null;
+      if(d&&d.getFullYear()===new Date().getFullYear()){
+        if(s.tipo==='nc') ncMese[d.getMonth()]++;
+        else segMese[d.getMonth()]++;
+      }
+    });
+    S.charts['g-nc-mese']=new Chart(document.getElementById('g-nc-mese'),{type:'line',data:{labels:mesi,datasets:[{label:'NC',data:ncMese,borderColor:'#e24b4a',backgroundColor:'rgba(226,75,74,.1)',tension:.3,fill:true},{label:'Segnalazioni',data:segMese,borderColor:'#e8a020',backgroundColor:'rgba(232,160,32,.1)',tension:.3,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}});
+    const repMap={};S.segnalazioni.forEach(s=>{if(s.reparto) repMap[s.reparto]=(repMap[s.reparto]||0)+1;});
+    S.charts['g-nc-rep']=new Chart(document.getElementById('g-nc-rep'),{type:'bar',data:{labels:Object.keys(repMap),datasets:[{data:Object.values(repMap),backgroundColor:'#1e4d72',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}}}}});
+  }
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────
+function switchTab(section, tab){
+  S.tabFilters[section]=tab;
+  document.querySelectorAll(`#sec-${section} .tab`).forEach((el,i)=>el.classList.remove('active'));
+  event.target.classList.add('active');
+  if(section==='dipendenti') renderDipendenti();
+  else if(section==='formazione') renderFormazione();
+  else if(section==='dpi') renderDPI();
+  else if(section==='visite') renderVisite();
+  else if(section==='macchinari') renderMacchinari();
+  else if(section==='manutenzioni') renderManutenzioni();
+  else if(section==='segnalazioni') renderSegnalazioni();
+  else if(section==='grafici') renderGrafici();
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────
+let modalSaveFn = null;
+function openModal(title, bodyHtml, saveFn){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=bodyHtml;
+  document.getElementById('modal-overlay').classList.add('open');
+  modalSaveFn=saveFn;
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); modalSaveFn=null; }
+function saveModal(){ if(modalSaveFn) modalSaveFn(); }
+document.getElementById('modal-overlay').addEventListener('click',e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+function dipSelectOptions(selId=''){
+  return S.dipendenti.map(d=>`<option value="${d.id}" ${selId==d.id?'selected':''}>${d.cognome} ${d.nome}</option>`).join('');
+}
+function macSelectOptions(selId=''){
+  return S.macchinari.map(m=>`<option value="${m.id}" ${selId==m.id?'selected':''}>${m.nome}</option>`).join('');
+}
+function fv(id){ return document.getElementById(id)?.value||''; }
+function fvb(id){ return document.getElementById(id)?.checked||false; }
+
+// DIPENDENTE
+function openModalDipendente(id=null){
+  const d=id?S.dipendenti.find(x=>x.id==id):{};
+  openModal(id?'Modifica Dipendente':'Nuovo Dipendente',`
+    <div class="form-grid">
+      <div class="form-field"><label class="fl">Cognome *</label><input type="text" id="f-cognome" value="${d.cognome||''}"></div>
+      <div class="form-field"><label class="fl">Nome *</label><input type="text" id="f-nome" value="${d.nome||''}"></div>
+      <div class="form-field"><label class="fl">Matricola</label><input type="text" id="f-matricola" value="${d.matricola||''}"></div>
+      <div class="form-field"><label class="fl">Codice Fiscale</label><input type="text" id="f-cf" value="${d.codice_fiscale||''}"></div>
+      <div class="form-field"><label class="fl">Data Nascita</label><input type="date" id="f-nascita" value="${d.data_nascita||''}"></div>
+      <div class="form-field"><label class="fl">Data Assunzione</label><input type="date" id="f-assunzione" value="${d.data_assunzione||''}"></div>
+      <div class="form-field"><label class="fl">Mansione</label><input type="text" id="f-mansione" value="${d.mansione||''}"></div>
+      <div class="form-field"><label class="fl">Reparto</label><input type="text" id="f-reparto" value="${d.reparto||''}"></div>
+      <div class="form-field"><label class="fl">Email</label><input type="email" id="f-email" value="${d.email||''}"></div>
+      <div class="form-field"><label class="fl">Telefono</label><input type="text" id="f-tel" value="${d.telefono||''}"></div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${d.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={nome:fv('f-nome'),cognome:fv('f-cognome'),matricola:fv('f-matricola'),
+        codice_fiscale:fv('f-cf'),data_nascita:fv('f-nascita'),data_assunzione:fv('f-assunzione'),
+        mansione:fv('f-mansione'),reparto:fv('f-reparto'),email:fv('f-email'),telefono:fv('f-tel'),note:fv('f-note')};
+      if(id) await apiPut(`/api/dipendenti/${id}`,payload);
+      else await apiPost('/api/dipendenti',payload);
+      closeModal(); await loadDipendenti(); renderDipendenti();
+  });
+}
+async function deleteDipendente(id){ if(!confirm('Eliminare questo dipendente?')) return; await apiDel(`/api/dipendenti/${id}`); await loadDipendenti(); renderDipendenti(); }
+
+// FORMAZIONE
+function openModalFormazione(id=null){
+  const f=id?S.formazione.find(x=>x.id==id):{};
+  openModal(id?'Modifica Formazione':'Nuova Formazione',`
+    <div class="form-grid">
+      <div class="form-field full"><label class="fl">Dipendente *</label><select id="f-dip">${dipSelectOptions(f.dipendente_id)}</select></div>
+      <div class="form-field full"><label class="fl">Corso *</label><input type="text" id="f-corso" value="${f.corso||''}"></div>
+      <div class="form-field"><label class="fl">Tipologia</label>
+        <select id="f-tipo">
+          ${['Sicurezza','Antincendio','Primo Soccorso','HACCP','Qualità','Ambiente','Altro'].map(t=>`<option ${f.tipologia===t?'selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-field"><label class="fl">Ore</label><input type="number" id="f-ore" value="${f.ore||''}" step="0.5"></div>
+      <div class="form-field"><label class="fl">Data Corso</label><input type="date" id="f-data" value="${f.data_corso||''}"></div>
+      <div class="form-field"><label class="fl">Scadenza</label><input type="date" id="f-scad" value="${f.data_scadenza||''}"></div>
+      <div class="form-field full"><label class="fl">Ente Formatore</label><input type="text" id="f-ente" value="${f.ente_formatore||''}"></div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${f.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={dipendente_id:fv('f-dip'),corso:fv('f-corso'),tipologia:fv('f-tipo'),
+        ore:fv('f-ore'),data_corso:fv('f-data'),data_scadenza:fv('f-scad'),
+        ente_formatore:fv('f-ente'),note:fv('f-note')};
+      if(id) await apiPut(`/api/formazione/${id}`,payload);
+      else await apiPost('/api/formazione',payload);
+      closeModal(); await loadFormazione(); renderFormazione();
+  });
+}
+async function deleteFormazione(id){ if(!confirm('Eliminare?')) return; await apiDel(`/api/formazione/${id}`); await loadFormazione(); renderFormazione(); }
+
+// DPI
+function openModalDPI(id=null){
+  const d=id?S.dpi.find(x=>x.id==id):{};
+  openModal(id?'Modifica DPI':'Nuovo DPI',`
+    <div class="form-grid">
+      <div class="form-field full"><label class="fl">Nome DPI *</label><input type="text" id="f-nome" value="${d.nome||''}"></div>
+      <div class="form-field"><label class="fl">Categoria</label>
+        <select id="f-cat">${['Testa','Occhi/Viso','Udito','Vie respiratorie','Mani','Piedi','Corpo/Tronco','Anticaduta','Altro'].map(c=>`<option ${d.categoria===c?'selected':''}>${c}</option>`).join('')}</select>
+      </div>
+      <div class="form-field"><label class="fl">Taglia</label><input type="text" id="f-taglia" value="${d.taglia||''}"></div>
+      <div class="form-field"><label class="fl">Marca</label><input type="text" id="f-marca" value="${d.marca||''}"></div>
+      <div class="form-field"><label class="fl">Modello</label><input type="text" id="f-modello" value="${d.modello||''}"></div>
+      <div class="form-field"><label class="fl">Quantità</label><input type="number" id="f-qty" value="${d.quantita||1}" min="1"></div>
+      <div class="form-field full"><label class="fl">Assegna a</label><select id="f-dip"><option value="">— Nessuno —</option>${dipSelectOptions(d.dipendente_id)}</select></div>
+      <div class="form-field"><label class="fl">Data Consegna</label><input type="date" id="f-data" value="${d.data_consegna||''}"></div>
+      <div class="form-field"><label class="fl">Scadenza</label><input type="date" id="f-scad" value="${d.data_scadenza||''}"></div>
+      <div class="form-field full"><label style="display:flex;align-items:center;gap:.4rem;cursor:pointer"><input type="checkbox" id="f-firmato" ${d.firmato?'checked':''}> <span>Ricevuta firmata dal dipendente</span></label></div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${d.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={nome:fv('f-nome'),categoria:fv('f-cat'),taglia:fv('f-taglia'),marca:fv('f-marca'),
+        modello:fv('f-modello'),quantita:fv('f-qty'),dipendente_id:fv('f-dip')||null,
+        data_consegna:fv('f-data'),data_scadenza:fv('f-scad'),firmato:fvb('f-firmato'),note:fv('f-note')};
+      if(id) await apiPut(`/api/dpi/${id}`,payload);
+      else await apiPost('/api/dpi',payload);
+      closeModal(); await loadDPI(); renderDPI();
+  });
+}
+async function deleteDPI(id){ if(!confirm('Eliminare?')) return; await apiDel(`/api/dpi/${id}`); await loadDPI(); renderDPI(); }
+
+// MACCHINARIO
+function openModalMacchinario(id=null){
+  const m=id?S.macchinari.find(x=>x.id==id):{};
+  openModal(id?'Modifica Macchinario':'Nuovo Macchinario',`
+    <div class="form-grid">
+      <div class="form-field full"><label class="fl">Nome Macchinario *</label><input type="text" id="f-nome" value="${m.nome||''}"></div>
+      <div class="form-field"><label class="fl">Matricola/Seriale</label><input type="text" id="f-matricola" value="${m.matricola||''}"></div>
+      <div class="form-field"><label class="fl">Anno</label><input type="number" id="f-anno" value="${m.anno||''}"></div>
+      <div class="form-field"><label class="fl">Marca</label><input type="text" id="f-marca" value="${m.marca||''}"></div>
+      <div class="form-field"><label class="fl">Modello</label><input type="text" id="f-modello" value="${m.modello||''}"></div>
+      <div class="form-field"><label class="fl">Reparto</label><input type="text" id="f-reparto" value="${m.reparto||''}"></div>
+      <div class="form-field"><label class="fl">Ubicazione</label><input type="text" id="f-ubicazione" value="${m.ubicazione||''}"></div>
+      <div class="form-field"><label class="fl">Data Acquisto</label><input type="date" id="f-data" value="${m.data_acquisto||''}"></div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${m.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={nome:fv('f-nome'),matricola:fv('f-matricola'),anno:fv('f-anno'),
+        marca:fv('f-marca'),modello:fv('f-modello'),reparto:fv('f-reparto'),
+        ubicazione:fv('f-ubicazione'),data_acquisto:fv('f-data'),note:fv('f-note')};
+      if(id) await apiPut(`/api/macchinari/${id}`,payload);
+      else await apiPost('/api/macchinari',payload);
+      closeModal(); await loadMacchinari(); renderMacchinari();
+  });
+}
+
+// MANUTENZIONE
+function openModalManutenzione(id=null, macId=null){
+  const m=id?S.manutenzioni.find(x=>x.id==id):{};
+  openModal(id?'Modifica Manutenzione':'Nuova Manutenzione',`
+    <div class="form-grid">
+      <div class="form-field full"><label class="fl">Macchinario *</label>
+        <select id="f-mac">${macSelectOptions(macId||m.macchinario_id)}</select>
+      </div>
+      <div class="form-field"><label class="fl">Tipo</label>
+        <select id="f-tipo">${['preventiva','correttiva','straordinaria'].map(t=>`<option value="${t}" ${m.tipo===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`).join('')}</select>
+      </div>
+      <div class="form-field"><label class="fl">Esecutore</label><input type="text" id="f-esecutore" value="${m.esecutore||''}"></div>
+      <div class="form-field"><label class="fl">Data Esecuzione</label><input type="date" id="f-data" value="${m.data_esecuzione||''}"></div>
+      <div class="form-field"><label class="fl">Prossima Data</label><input type="date" id="f-prox" value="${m.data_prossima||''}"></div>
+      <div class="form-field"><label class="fl">Costo (€)</label><input type="number" id="f-costo" value="${m.costo||''}" step="0.01"></div>
+      <div class="form-field full"><label class="fl">Descrizione</label><textarea id="f-desc">${m.descrizione||''}</textarea></div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${m.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={macchinario_id:fv('f-mac'),tipo:fv('f-tipo'),esecutore:fv('f-esecutore'),
+        data_esecuzione:fv('f-data'),data_prossima:fv('f-prox'),costo:fv('f-costo'),
+        descrizione:fv('f-desc'),note:fv('f-note')};
+      if(id) await apiPut(`/api/manutenzioni/${id}`,payload);
+      else await apiPost('/api/manutenzioni',payload);
+      closeModal(); await Promise.all([loadMacchinari(),loadManutenzioni()]); renderManutenzioni();
+  });
+}
+async function completaManutenzione(id){
+  await apiPut(`/api/manutenzioni/${id}`,{completata:true});
+  await Promise.all([loadMacchinari(),loadManutenzioni()]); renderManutenzioni();
+}
+
+// VISITA
+function openModalVisita(id=null){
+  const v=id?S.visite.find(x=>x.id==id):{};
+  openModal(id?'Modifica Visita Medica':'Nuova Visita Medica',`
+    <div class="form-grid">
+      <div class="form-field full"><label class="fl">Dipendente *</label><select id="f-dip">${dipSelectOptions(v.dipendente_id)}</select></div>
+      <div class="form-field full"><label class="fl">Tipo Visita</label>
+        <select id="f-tipo">${['Visita preventiva','Visita periodica','Visita al rientro','Visita su richiesta','Visita straordinaria'].map(t=>`<option ${v.tipo_visita===t?'selected':''}>${t}</option>`).join('')}</select>
+      </div>
+      <div class="form-field"><label class="fl">Data Visita</label><input type="date" id="f-data" value="${v.data_visita||''}"></div>
+      <div class="form-field"><label class="fl">Scadenza</label><input type="date" id="f-scad" value="${v.data_scadenza||''}"></div>
+      <div class="form-field full"><label class="fl">Medico Competente</label><input type="text" id="f-medico" value="${v.medico||''}"></div>
+      <div class="form-field full"><label class="fl">Giudizio</label>
+        <select id="f-giudizio">${['idoneo','idoneo con prescrizioni','non idoneo'].map(g=>`<option ${v.giudizio===g?'selected':''}>${g}</option>`).join('')}</select>
+      </div>
+      <div class="form-field full"><label class="fl">Note</label><textarea id="f-note">${v.note||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={dipendente_id:fv('f-dip'),tipo_visita:fv('f-tipo'),medico:fv('f-medico'),
+        data_visita:fv('f-data'),data_scadenza:fv('f-scad'),giudizio:fv('f-giudizio'),note:fv('f-note')};
+      if(id) await apiPut(`/api/visite/${id}`,payload);
+      else await apiPost('/api/visite',payload);
+      closeModal(); await loadVisite(); renderVisite();
+  });
+}
+async function deleteVisita(id){ if(!confirm('Eliminare?')) return; await apiDel(`/api/visite/${id}`); await loadVisite(); renderVisite(); }
+
+// SEGNALAZIONE
+function openModalSegnalazione(id=null){
+  const s=id?S.segnalazioni.find(x=>x.id==id):{};
+  openModal(id?'Modifica Segnalazione':'Nuova Segnalazione / NC',`
+    <div class="form-grid">
+      <div class="form-field"><label class="fl">Tipo *</label>
+        <select id="f-tipo">${['nc','segnalazione','audit','controllo'].map(t=>`<option value="${t}" ${s.tipo===t?'selected':''}>${t.toUpperCase()}</option>`).join('')}</select>
+      </div>
+      <div class="form-field"><label class="fl">Gravità</label>
+        <select id="f-grav">${['bassa','media','alta','critica'].map(g=>`<option value="${g}" ${s.gravita===g?'selected':''}>${g.charAt(0).toUpperCase()+g.slice(1)}</option>`).join('')}</select>
+      </div>
+      <div class="form-field full"><label class="fl">Titolo *</label><input type="text" id="f-titolo" value="${s.titolo||''}"></div>
+      <div class="form-field"><label class="fl">Reparto</label><input type="text" id="f-reparto" value="${s.reparto||''}"></div>
+      <div class="form-field"><label class="fl">Responsabile</label><input type="text" id="f-resp" value="${s.responsabile||''}"></div>
+      <div class="form-field"><label class="fl">Data Apertura</label><input type="date" id="f-data" value="${s.data_apertura||new Date().toISOString().split('T')[0]}"></div>
+      <div class="form-field"><label class="fl">Stato</label>
+        <select id="f-stato">${['aperta','in_corso','chiusa'].map(st=>`<option value="${st}" ${s.stato===st?'selected':''}>${st}</option>`).join('')}</select>
+      </div>
+      <div class="form-field full"><label class="fl">Descrizione</label><textarea id="f-desc">${s.descrizione||''}</textarea></div>
+      <div class="form-field full"><label class="fl">Azione Correttiva</label><textarea id="f-azione">${s.azione_correttiva||''}</textarea></div>
+    </div>`, async ()=>{
+      const payload={tipo:fv('f-tipo'),gravita:fv('f-grav'),titolo:fv('f-titolo'),reparto:fv('f-reparto'),
+        responsabile:fv('f-resp'),data_apertura:fv('f-data'),stato:fv('f-stato'),
+        descrizione:fv('f-desc'),azione_correttiva:fv('f-azione')};
+      if(id) await apiPut(`/api/segnalazioni/${id}`,payload);
+      else await apiPost('/api/segnalazioni',payload);
+      closeModal(); await loadSegnalazioni(); renderSegnalazioni();
+  });
+}
+async function deleteSegnalazione(id){ if(!confirm('Eliminare?')) return; await apiDel(`/api/segnalazioni/${id}`); await loadSegnalazioni(); renderSegnalazioni(); }
+
+// UTENTE
+function openModalUtente(id=null){
+  const u=id?S.utenti.find(x=>x.id==id):{};
+  openModal(id?'Modifica Utente':'Nuovo Utente',`
+    <div class="form-grid">
+      <div class="form-field"><label class="fl">Username *</label><input type="text" id="f-user" value="${u.username||''}"></div>
+      <div class="form-field"><label class="fl">Password ${id?'(lascia vuoto per non cambiare)':' *'}</label><input type="password" id="f-pass"></div>
+      <div class="form-field"><label class="fl">Nome</label><input type="text" id="f-nome" value="${u.nome||''}"></div>
+      <div class="form-field"><label class="fl">Cognome</label><input type="text" id="f-cognome" value="${u.cognome||''}"></div>
+      <div class="form-field full"><label class="fl">Email</label><input type="email" id="f-email" value="${u.email||''}"></div>
+      <div class="form-field full"><label class="fl">Ruolo</label>
+        <select id="f-ruolo">${['admin','rqhse','operatore'].map(r=>`<option value="${r}" ${u.ruolo===r?'selected':''}>${r}</option>`).join('')}</select>
+      </div>
+    </div>`, async ()=>{
+      const payload={username:fv('f-user'),nome:fv('f-nome'),cognome:fv('f-cognome'),
+        email:fv('f-email'),ruolo:fv('f-ruolo')};
+      if(fv('f-pass')) payload.password=fv('f-pass');
+      if(id) await apiPut(`/api/utenti/${id}`,payload);
+      else await apiPost('/api/utenti',payload);
+      closeModal(); await loadUtenti(); renderUtenti();
+  });
+}
+
+// ── CHAT ──────────────────────────────────────────────────────────────────
+async function loadChat(){
+  const msgs = await api(`/api/messaggi?room=${S.currentRoom}`);
+  const el = document.getElementById('chat-messages');
+  el.innerHTML='';
+  msgs.forEach(m=>appendMsg(m, true));
+  el.scrollTop=el.scrollHeight;
+}
+
+function appendMsg(m, initial=false){
+  const el=document.getElementById('chat-messages');
+  const mine=m.mittente_id===ME.id;
+  const div=document.createElement('div');
+  div.className=`msg ${mine?'mine':'theirs'}`;
+  div.innerHTML=`
+    ${!mine?`<span class="msg-author">${m.mittente}</span>`:''}
+    <div class="msg-bubble">${m.testo||''}${m.allegato?`<br><a href="${m.allegato}" target="_blank" style="color:${mine?'#aac4e8':'var(--mid)'};font-size:.8rem">📎 ${m.allegato_nome||'Allegato'}</a>`:''}
+    </div>
+    <span class="msg-time">${m.inviato_il}</span>`;
+  el.appendChild(div);
+  if(!initial) el.scrollTop=el.scrollHeight;
+}
+
+function sendMsg(){
+  const input=document.getElementById('chat-input');
+  const testo=input.value.trim();
+  if(!testo) return;
+  socket.emit('messaggio',{testo,room:S.currentRoom});
+  input.value='';
+}
+
+function joinRoom(room, el){
+  S.currentRoom=room;
+  document.querySelectorAll('.chat-room-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  socket.emit('join',{room});
+  loadChat();
+}
+
+async function uploadChatFile(){
+  const file=document.getElementById('chat-file').files[0];
+  if(!file) return;
+  const fd=new FormData(); fd.append('file',file);
+  const res=await fetch('/api/upload',{method:'POST',body:fd});
+  const data=await res.json();
+  if(data.ok){
+    const m={mittente:ME.name,mittente_id:ME.id,testo:'',allegato:data.url,allegato_nome:file.name,inviato_il:new Date().toLocaleString('it-IT')};
+    socket.emit('messaggio',{testo:'',allegato:data.url,allegato_nome:file.name,room:S.currentRoom});
+  }
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────
+function fmtDate(s){ if(!s||s==='None') return '—'; const d=new Date(s); return isNaN(d)?'—':`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
+function noRows(cols){ return `<tr><td colspan="${cols}" style="text-align:center;color:var(--muted);padding:2rem">Nessun elemento trovato</td></tr>`; }
+function populateRepartoFilter(){
+  const reps=[...new Set(S.dipendenti.map(d=>d.reparto).filter(Boolean))];
+  const sel=document.getElementById('filter-reparto-dip');
+  if(sel){ sel.innerHTML='<option value="">Tutti i reparti</option>'+reps.map(r=>`<option>${r}</option>`).join(''); }
+  const sel2=document.getElementById('filter-rep-mac');
+  if(sel2){ const repsM=[...new Set(S.macchinari.map(m=>m.reparto).filter(Boolean))]; sel2.innerHTML='<option value="">Tutti i reparti</option>'+repsM.map(r=>`<option>${r}</option>`).join(''); }
+  const catSel=document.getElementById('filter-cat-dpi');
+  if(catSel){ const cats=[...new Set(S.dpi.map(d=>d.categoria).filter(Boolean))]; catSel.innerHTML='<option value="">Tutte le categorie</option>'+cats.map(c=>`<option>${c}</option>`).join(''); }
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────
+loadDashboard();
+</script>
+</body>
+</html>
